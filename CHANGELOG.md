@@ -5,7 +5,7 @@ Všechny pozoruhodné změny v tomto projektu budou zdokumentovány v tomto soub
 Formát je založen na [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 a projekt se řídí [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.2.2] - 2026-11-30
 
 ### Added
 - Událost `hzsulk_events_new_incident` pro upozornění: vyšle se jednou pro každý nový probíhající zásah v okruhu (ne po startu HA pro už probíhající)
