@@ -6,15 +6,16 @@
         "description": "Track individual fire brigade incidents within a radius around a chosen place. Data: udalosti.hzsulk.cz",
         "data": {
           "name": "Place name",
-          "location": "Center and radius",
+          "location": "Center and vicinity radius",
           "hours": "Time window for finished incidents",
           "only_active": "Show only ongoing incidents",
-          "whole_region": "Whole region (no distance limit)"
+          "whole_region": "Show the whole region"
         },
         "data_description": {
           "hours": "Finished incidents older than this are hidden. Ongoing incidents are always shown.",
           "only_active": "Finished incidents are not shown at all.",
-          "whole_region": "Shows all incidents in the Ústí Region. Distance from the center is still calculated, the radius is ignored."
+          "whole_region": "The map and list show all incidents in the Ústí Region. The radius still applies to the sensor and notifications.",
+          "location": "The radius defines the vicinity: incidents inside it turn on the \"Incident nearby\" sensor and fire the hzsulk_events_new_incident event for notifications."
         }
       }
     },
@@ -27,15 +28,16 @@
       "init": {
         "title": "Tracking settings",
         "data": {
-          "location": "Center and radius",
+          "location": "Center and vicinity radius",
           "hours": "Time window for finished incidents",
           "only_active": "Show only ongoing incidents",
-          "whole_region": "Whole region (no distance limit)"
+          "whole_region": "Show the whole region"
         },
         "data_description": {
           "hours": "Finished incidents older than this are hidden. Ongoing incidents are always shown.",
           "only_active": "Finished incidents are not shown at all.",
-          "whole_region": "Shows all incidents in the Ústí Region. Distance from the center is still calculated, the radius is ignored."
+          "whole_region": "The map and list show all incidents in the Ústí Region. The radius still applies to the sensor and notifications.",
+          "location": "The radius defines the vicinity: incidents inside it turn on the \"Incident nearby\" sensor and fire the hzsulk_events_new_incident event for notifications."
         }
       }
     }

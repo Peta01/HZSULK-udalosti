@@ -142,6 +142,7 @@ class HZSULKEventEntity(CoordinatorEntity[HZSULKDataUpdateCoordinator], Geolocat
             "subtype": event.subtype_name,
             "status": event.status_name or event.status_id,
             "active": event.active,
+            "in_radius": event.in_radius,
             "description": event.description,
             "address": event.address,
             "district": event.district,

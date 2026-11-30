@@ -28,6 +28,9 @@ DEFAULT_ONLY_ACTIVE = False
 DEFAULT_WHOLE_REGION = False
 DEFAULT_UPDATE_INTERVAL = 60  # sekundy
 
+# Událost na sběrnici HA: nový probíhající zásah v okruhu (pro upozornění)
+EVENT_NEW_INCIDENT = f"{DOMAIN}_new_incident"
+
 # Probíhající události bez ohledu na časové okno sledujeme až do tohoto stáří
 MAX_ACTIVE_AGE_HOURS = 72
 

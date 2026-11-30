@@ -28,6 +28,7 @@ from .const import (
     DEFAULT_UPDATE_INTERVAL,
     DEFAULT_WHOLE_REGION,
     DOMAIN,
+    EVENT_NEW_INCIDENT,
     FALLBACK_TYPES,
     MAX_ACTIVE_AGE_HOURS,
     STATUS_IDS_ACTIVE,
@@ -67,6 +68,7 @@ class HZSEvent:
     latitude: float
     longitude: float
     distance_km: float
+    in_radius: bool = False
     units: list[dict[str, Any]] = field(default_factory=list)
 
     @property
@@ -133,6 +135,9 @@ class HZSULKDataUpdateCoordinator(DataUpdateCoordinator[dict[int, HZSEvent]]):
         self._statuses: dict[int, str] = {}
         # id události -> (čas stažení, byla při stažení ukončená, technika)
         self._units_cache: dict[int, tuple[float, bool, list[dict[str, Any]]]] = {}
+        # Probíhající zásahy v okruhu, o kterých už víme: id -> kdy jsme ho poprvé viděli
+        # (None = zatím žádná úspěšná aktualizace)
+        self._notified: dict[int, float] | None = None
 
     async def _async_load_codebooks(self) -> None:
         """Načti číselníky (jednou, při chybě se zkusí při další aktualizaci)."""
@@ -165,7 +170,8 @@ class HZSULKDataUpdateCoordinator(DataUpdateCoordinator[dict[int, HZSEvent]]):
             event = self._parse_event(raw)
             if event is None:
                 continue
-            if not self.whole_region and event.distance_km > self.radius_km:
+            event.in_radius = event.distance_km <= self.radius_km
+            if not self.whole_region and not event.in_radius:
                 continue
             # Ukončené události jen z časového okna, probíhající vždy
             if not event.active and (event.reported is None or event.reported < window_from):
@@ -173,11 +179,54 @@ class HZSULKDataUpdateCoordinator(DataUpdateCoordinator[dict[int, HZSEvent]]):
             events[event.id] = event
 
         await self._async_fill_units(events)
+        self._fire_new_incidents(events)
         _LOGGER.debug(
             "HZSULK: %s událostí v kraji, %s zobrazeno (celý kraj=%s, okruh %s km)",
             len(raw_events), len(events), self.whole_region, self.radius_km,
         )
         return events
+
+    def _fire_new_incidents(self, events: dict[int, HZSEvent]) -> None:
+        """Vyšli událost EVENT_NEW_INCIDENT pro každý nový probíhající zásah v okruhu.
+
+        Při první aktualizaci (start HA, změna nastavení) se nic neposílá, jen se
+        zapamatují stávající zásahy, aby restart nespustil vlnu upozornění.
+        """
+        now = time.monotonic()
+        current = [e for e in events.values() if e.active and e.in_radius]
+        if self._notified is None:
+            self._notified = {e.id: now for e in current}
+            return
+
+        # Zapomínáme až po době, kdy už se událost nemůže vrátit (ani po výpadku API)
+        forget_after = (MAX_ACTIVE_AGE_HOURS + 24) * 3600
+        self._notified = {
+            eid: seen for eid, seen in self._notified.items() if now - seen < forget_after
+        }
+        for event in sorted(current, key=lambda e: e.id):
+            if event.id in self._notified:
+                continue
+            self._notified[event.id] = now
+            self.hass.bus.async_fire(
+                EVENT_NEW_INCIDENT,
+                {
+                    "config_entry_id": self.config_entry.entry_id,
+                    "place": self.config_entry.title,
+                    "event_id": event.id,
+                    "title": event.title,
+                    "type": event.type_name,
+                    "type_id": event.type_id,
+                    "subtype": event.subtype_name,
+                    "subtype_id": event.subtype_id,
+                    "status": event.status_name,
+                    "description": event.description,
+                    "address": event.address,
+                    "distance_km": event.distance_km,
+                    "latitude": event.latitude,
+                    "longitude": event.longitude,
+                    "reported": event.reported.isoformat() if event.reported else None,
+                },
+            )
 
     def _parse_event(self, raw: dict[str, Any]) -> HZSEvent | None:
         try:

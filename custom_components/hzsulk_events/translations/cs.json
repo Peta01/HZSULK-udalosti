@@ -6,15 +6,16 @@
         "description": "Sledujte jednotlivé zásahy hasičů v okruhu kolem zvoleného místa. Data: udalosti.hzsulk.cz",
         "data": {
           "name": "Název místa",
-          "location": "Střed a okruh sledování",
+          "location": "Střed a okruh okolí",
           "hours": "Časové okno pro ukončené události",
           "only_active": "Zobrazovat jen probíhající události",
-          "whole_region": "Celý kraj (bez omezení vzdálenosti)"
+          "whole_region": "Zobrazovat celý kraj"
         },
         "data_description": {
           "hours": "Ukončené události starší než tato doba se skryjí. Probíhající události se zobrazují vždy.",
           "only_active": "Ukončené události se nebudou zobrazovat vůbec.",
-          "whole_region": "Zobrazí všechny události v Ústeckém kraji. Vzdálenost od středu se dál počítá, okruh se ignoruje."
+          "whole_region": "Na mapě a v seznamu budou všechny události v Ústeckém kraji. Okruh dál platí pro senzor a upozornění.",
+          "location": "Okruh určuje „okolí“: zásahy v něm zapínají senzor „Probíhá zásah v okolí“ a posílají událost hzsulk_events_new_incident pro upozornění."
         }
       }
     },
@@ -27,15 +28,16 @@
       "init": {
         "title": "Nastavení sledování",
         "data": {
-          "location": "Střed a okruh sledování",
+          "location": "Střed a okruh okolí",
           "hours": "Časové okno pro ukončené události",
           "only_active": "Zobrazovat jen probíhající události",
-          "whole_region": "Celý kraj (bez omezení vzdálenosti)"
+          "whole_region": "Zobrazovat celý kraj"
         },
         "data_description": {
           "hours": "Ukončené události starší než tato doba se skryjí. Probíhající události se zobrazují vždy.",
           "only_active": "Ukončené události se nebudou zobrazovat vůbec.",
-          "whole_region": "Zobrazí všechny události v Ústeckém kraji. Vzdálenost od středu se dál počítá, okruh se ignoruje."
+          "whole_region": "Na mapě a v seznamu budou všechny události v Ústeckém kraji. Okruh dál platí pro senzor a upozornění.",
+          "location": "Okruh určuje „okolí“: zásahy v něm zapínají senzor „Probíhá zásah v okolí“ a posílají událost hzsulk_events_new_incident pro upozornění."
         }
       }
     }

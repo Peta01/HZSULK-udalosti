@@ -11,9 +11,9 @@ Data pocházejí z veřejného API webu [udalosti.hzsulk.cz](https://udalosti.hz
 
 - **Každá událost jako entita na mapě** (`geo_location`): zobrazí se na kartě Mapa, stav entity je vzdálenost v km
 - **Podrobnosti v atributech**: typ a podtyp, stav, popis pro média, adresa, čas ohlášení, zasahující jednotky a technika
-- **Filtr podle okruhu** kolem zóny Domov nebo libovolného bodu na mapě, případně **celý kraj**
+- **Okruh („okolí“)** kolem zóny Domov nebo libovolného bodu na mapě; zobrazovat jde jen okolí, nebo **celý kraj**
 - **Vlastní karta `custom:hzsulk-events-card`**: mapa s ikonami a propojený seznam (klik na ikonu zvýrazní událost v seznamu a naopak); registruje se automaticky
-- **Binární senzor „Probíhá zásah v okolí“** pro automatizace
+- **Binární senzor „Probíhá zásah v okolí“** a **událost `hzsulk_events_new_incident`** pro upozornění – obojí vždy jen pro okruh, i když mapa ukazuje celý kraj
 - Ukončené události zmizí po uplynutí časového okna (výchozí 24 h), probíhající se zobrazují vždy
 - Aktualizace každých 60 s; jednotky se u probíhajících událostí obnovují každých 5 minut
 
@@ -45,6 +45,7 @@ Název např. `Požár – nízké budovy, Klášterec nad Ohří`, stav = vzdá
 | `reported` | Čas ohlášení |
 | `type`, `subtype` | Typ a podtyp (např. POŽÁR / NÍZKÉ BUDOVY) |
 | `status`, `active` | Stav (např. „Otevřená, SaP na místě“) a zda událost probíhá |
+| `in_radius` | Zda je událost v okruhu (okolí) |
 | `description` | Popis pro média (nemusí být vyplněn) |
 | `address`, `municipality`, `municipality_part`, `street`, `road`, `district`, `orp` | Místo |
 | `units` | Seznam zasahujících jednotek |
@@ -55,7 +56,13 @@ Entity vznikají a zanikají automaticky podle aktuálních dat.
 
 ### `binary_sensor.*_probiha_zasah_v_okoli`
 
-Zapnutý, pokud v okruhu probíhá alespoň jedna událost. Atributy: `active_count`, `events_count`, `radius_km`, `active_events` (seřazené podle vzdálenosti).
+Zapnutý, pokud v okruhu probíhá alespoň jedna událost (i při zobrazení celého kraje). Atributy: `active_count`, `events_count` (všechny zobrazené), `radius_km`, `whole_region`, `active_events` (v okruhu, seřazené podle vzdálenosti).
+
+### Událost `hzsulk_events_new_incident`
+
+Integrace ji vyšle, když se v okruhu objeví **nový probíhající zásah**. Po startu HA nebo změně nastavení se pro už probíhající zásahy nevysílá, každý zásah se ohlásí jen jednou.
+
+Data: `config_entry_id`, `place` (název integrace, např. „HZS ÚK – Domov“), `event_id`, `title`, `type`, `type_id`, `subtype`, `subtype_id`, `status`, `description`, `address`, `distance_km`, `latitude`, `longitude`, `reported`.
 
 ## 🗺️ Karta „Zásahy HZS ÚK“ (doporučeno)
 
@@ -104,6 +111,48 @@ content: >
 
 ## 🎨 Automatizace: upozornění na nový zásah v okolí
 
+### Blueprint (nejjednodušší)
+
+[![Importovat blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FPeta01%2FHZSULK-udalosti%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhzsulk_events%2Fnew_incident.yaml)
+
+Případně v **Nastavení → Automatizace a scény → Blueprinty → Importovat blueprint** vlož adresu
+`https://github.com/Peta01/HZSULK-udalosti/blob/main/blueprints/automation/hzsulk_events/new_incident.yaml`.
+
+Pak z blueprintu vytvoř automatizaci a vyber:
+
+- **Telefon** s aplikací Home Assistant
+- **Místo** (volitelně, když máš integraci pro víc míst)
+- **Max. vzdálenost** (volitelně, užší než okruh integrace)
+- **Typy, na které neupozorňovat** (výchozí: formálně založené události a technologické testy)
+- **Další akce** (volitelně, např. hlášení na reproduktoru)
+
+### Vlastní automatizace
+
+Pro vlastní automatizaci reaguj na událost integrace. Okruh se nastavuje přímo v integraci:
+
+```yaml
+automation:
+  - alias: "Zásah hasičů v okolí"
+    triggers:
+      - trigger: event
+        event_type: hzsulk_events_new_incident
+    conditions:
+      # volitelně: vynechat technologické testy a plané poplachy
+      - condition: template
+        value_template: "{{ trigger.event.data.type_id not in [3800, 3900] }}"
+    actions:
+      - action: notify.mobile_app_telefon
+        data:
+          title: "🚒 {{ trigger.event.data.title }}"
+          message: >
+            {{ trigger.event.data.distance_km }} km ·
+            {{ trigger.event.data.description or trigger.event.data.status }}
+```
+
+Při více místech (domov, chalupa) jde událost rozlišit podmínkou na `trigger.event.data.place` nebo `config_entry_id`.
+
+Alternativně trigger `geo_location` se zónou Home Assistantu:
+
 ```yaml
 automation:
   - alias: "Zásah hasičů do 5 km"
@@ -121,7 +170,7 @@ automation:
             {{ trigger.to_state.attributes.description or trigger.to_state.attributes.status }}
 ```
 
-Trigger `geo_location` reaguje na události uvnitř zóny (např. `zone.home` s poloměrem 5 km). Okruh integrace může být větší, třeba pro mapu.
+Trigger `geo_location` reaguje na události uvnitř zóny (např. `zone.home` s poloměrem 5 km), ale i na ukončené a po restartu HA na všechny znovu vytvořené entity.
 
 ## 🏗️ Architektura
 

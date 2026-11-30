@@ -7,6 +7,14 @@ a projekt se řídí [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Událost `hzsulk_events_new_incident` pro upozornění: vyšle se jednou pro každý nový probíhající zásah v okruhu (ne po startu HA pro už probíhající)
+- Atribut `in_radius` u událostí
+- Blueprint `blueprints/automation/hzsulk_events/new_incident.yaml`: upozornění do telefonu s volbou místa, max. vzdálenosti, vynechaných typů a dalších akcí
+
+### Changed
+- Okruh platí vždy pro „okolí“: s volbou „Zobrazovat celý kraj“ ukazuje mapa celý kraj, ale binární senzor „Probíhá zásah v okolí“ a upozornění dál počítají jen s okruhem (dříve se okruh ignoroval)
+
 ## [2.2.1] - 2026-11-26
 
 ### Fixed

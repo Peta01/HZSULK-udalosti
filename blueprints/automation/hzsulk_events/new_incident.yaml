@@ -1,0 +1,105 @@
+blueprint:
+  name: Zásah hasičů v okolí (HZS ÚK)
+  description: >
+    Pošle upozornění do telefonu, když se v okruhu integrace HZSULK Events
+    objeví nový probíhající zásah. Okruh se nastavuje v integraci
+    (Nastavení → Zařízení a služby → HZSULK Events → Konfigurovat).
+  domain: automation
+  source_url: https://github.com/Peta01/HZSULK-udalosti/blob/main/blueprints/automation/hzsulk_events/new_incident.yaml
+  homeassistant:
+    min_version: "2024.12.0"
+  input:
+    notify_device:
+      name: Telefon
+      description: Zařízení s aplikací Home Assistant, kam upozornění přijde.
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    place:
+      name: Místo (volitelné)
+      description: Jen zásahy z vybrané instance integrace (např. domov). Prázdné = ze všech míst.
+      default: ""
+      selector:
+        config_entry:
+          integration: hzsulk_events
+    max_distance:
+      name: Max. vzdálenost (volitelné)
+      description: Upozorňovat jen na zásahy blíž než tato vzdálenost. 0 = celý okruh integrace.
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 0.5
+          unit_of_measurement: km
+          mode: box
+    excluded_types:
+      name: Neupozorňovat na typy
+      default: ["3600", "3900"]
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Požár
+              value: "3100"
+            - label: Dopravní nehoda
+              value: "3200"
+            - label: Únik nebezpečných látek
+              value: "3400"
+            - label: Technická pomoc
+              value: "3500"
+            - label: Záchrana osob a zvířat
+              value: "3550"
+            - label: Formálně založená událost
+              value: "3600"
+            - label: Jiná událost
+              value: "3700"
+            - label: Planý poplach
+              value: "3800"
+            - label: Technologický test
+              value: "3900"
+            - label: Událost na objekt
+              value: "5000"
+    extra_actions:
+      name: Další akce (volitelné)
+      description: >
+        Spustí se spolu s upozorněním, např. hlášení na reproduktoru nebo zpráva
+        na další telefon. Údaje o zásahu jsou v proměnných title, message,
+        distance_km a v trigger.event.data.
+      default: []
+      selector:
+        action: {}
+
+mode: queued
+max: 10
+
+triggers:
+  - trigger: event
+    event_type: hzsulk_events_new_incident
+
+variables:
+  place: !input place
+  max_distance: !input max_distance
+  excluded_types: !input excluded_types
+  distance_km: "{{ trigger.event.data.distance_km }}"
+  title: "🚒 {{ trigger.event.data.title }}"
+  message: >-
+    {{ trigger.event.data.distance_km }} km ·
+    {{ trigger.event.data.description or trigger.event.data.status or trigger.event.data.address }}
+
+conditions:
+  - condition: template
+    value_template: >-
+      {{ (not place or trigger.event.data.config_entry_id == place)
+         and (max_distance | float(0) == 0 or distance_km | float(0) <= max_distance | float(0))
+         and (trigger.event.data.type_id | string) not in excluded_types }}
+
+actions:
+  - domain: mobile_app
+    type: notify
+    device_id: !input notify_device
+    title: "{{ title }}"
+    message: "{{ message }}"
+  - choose: []
+    default: !input extra_actions
